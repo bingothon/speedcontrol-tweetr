@@ -16,7 +16,7 @@ jobs:
     steps:
       # Checkout NodeCG
       - name: Checkout nodecg/nodecg
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
           token: ${{ secrets['GITHUB_TOKEN'] }}
           repository: nodecg/nodecg
@@ -30,7 +30,7 @@ jobs:
 
       # Checkout the main branch of this repository with full depth
       - name: Checkout this repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
         with:
           token: ${{ secrets['GITHUB_TOKEN'] }}
           ref: main
@@ -68,13 +68,14 @@ jobs:
 
       # Setup some Node stuff
       - name: Node.js setup
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Same Node version as local development (.nvmrc)
+          node-version-file: ./nodecg/bundles/speedcontrol-tweetr/.nvmrc
 
       # Set NPM cache options
       - name: Set NPM cache
-        uses: actions/cache@v2
+        uses: actions/cache@v4
         with:
           path: ~/.npm
           key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}

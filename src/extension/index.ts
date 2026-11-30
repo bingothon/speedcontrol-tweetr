@@ -1,19 +1,17 @@
-/* eslint-disable global-require */
-
 // This must go first so we can use module aliases!
-/* eslint-disable import/first */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 require('module-alias').addAlias('@tweetr', require('path').join(__dirname, '.'));
 
 import type NodeCGTypes from '@nodecg/types';
 import { Configschema } from '@tweetr/types/schemas';
 import { set } from './util/nodecg';
 
-export = (nodecg: NodeCGTypes.ServerAPI<Configschema>): void => {
+export default (nodecg: NodeCGTypes.ServerAPI): void => {
   /**
    * Because of how `import`s work, it helps to use `require`s to force
    * things to be loaded *after* the NodeCG context is set.
    */
   set(nodecg);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('./tweetrExtension');
-};
+}

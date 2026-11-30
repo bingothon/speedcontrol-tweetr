@@ -12,18 +12,18 @@ const __dirname = dirname(__filename);
 
 // https://vitejs.dev/config/
 export default defineConfig({
-	server: {
-		port: 5173, // Temp workaround for vite-plugin-nodecg having the wrong default
-	},
-	plugins: [
-		vue({ template: { transformAssetUrls } }),
-		vuetify({ autoImport: true }),
-		checker({ vueTsc: { tsconfigPath: 'tsconfig.browser.json' } }),
-		NodeCGPlugin(),
-	],
-	resolve: {
-		alias: {
-			'@tweetr': `${__dirname}/src/`,
-		},
-	},
+  server: {
+    port: 5173, // Temp workaround for vite-plugin-nodecg having the wrong default
+  },
+  plugins: [
+    vue({ template: { transformAssetUrls } }),
+    vuetify({ autoImport: true }),
+    checker({ vueTsc: { tsconfigPath: 'tsconfig.browser.json' } }),
+    NodeCGPlugin(),
+  ],
+  resolve: {
+    alias: {
+      '@tweetr': `${__dirname}/src/`,
+    },
+  },
 });
