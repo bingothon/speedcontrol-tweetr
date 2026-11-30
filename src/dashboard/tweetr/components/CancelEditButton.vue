@@ -3,26 +3,30 @@ import { defineComponent, PropType } from 'vue';
 import { CountdownTimer } from '@tweetr/types/schemas';
 
 export default defineComponent({
-  emits: ['editClicked', 'cancelClicked'],
   props: {
     countdownTimer: {
       type: Object as PropType<CountdownTimer>,
       required: true,
     },
   },
+  emits: ['editClicked', 'cancelClicked'],
 });
 </script>
 
 <template>
-  <v-btn block
-         color="red-darken-4"
-         @click="$emit('cancelClicked')"
-         :disabled="countdownTimer.sendTweet"
-         v-if="countdownTimer.countdownActive || countdownTimer.sendTweet"
+  <v-btn
+    v-if="countdownTimer.countdownActive"
+    block
+    color="red-darken-4"
+    @click="$emit('cancelClicked')"
   >
     Cancel
   </v-btn>
-  <v-btn block v-else @click="$emit('editClicked')">
+  <v-btn
+    v-else
+    block
+    @click="$emit('editClicked')"
+  >
     Edit
   </v-btn>
 </template>

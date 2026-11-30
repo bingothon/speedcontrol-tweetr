@@ -5,6 +5,14 @@ import { useReplicant, useAssetReplicant } from 'nodecg-vue-composable';
 import { RunDataArray } from 'speedcontrol-util/types';
 import { TweetData } from '@tweetr/types/schemas';
 
+import { POST_MAX_GRAPHEMES as MAX_LENGTH } from '@tweetr/extension/bluesky/constants';
+import { countGraphemes, displayText } from '@tweetr/extension/bluesky/richtext';
+
+/** Counts the text as it will be posted: links are shortened like in the Bluesky app. */
+function postedLength(text: string): number {
+  return countGraphemes(displayText(text || ''));
+}
+
 export default defineComponent({
   setup() {
     useHead({ title: 'Edit Tweet' });
@@ -23,20 +31,11 @@ export default defineComponent({
       tweetData,
       mediaData,
       selectedRunId,
+      maxLength: MAX_LENGTH,
+      postedLength,
+      lengthRule: (v: string) => postedLength(v) <= MAX_LENGTH
+        || `Bluesky only allows ${MAX_LENGTH} characters`,
     };
-  },
-  created(): void {
-    document.addEventListener('dialog-confirmed', () => {
-      if (this.tweetDataComputed?.media === 'None') {
-        this.tweetDataComputed.media = null;
-      }
-
-      this.tweetData.save();
-    });
-
-    document.addEventListener('dialog-dismissed', () => {
-      this.tweetData.revert();
-    });
   },
   computed: {
     runTitle(): string {
@@ -63,7 +62,7 @@ export default defineComponent({
       return base;
     },
     mediaForDropdown(): string[] {
-      const bases = this.mediaData.map((asset) => asset.base);
+      const bases = this.mediaData.map((asset: { base: string; }) => asset.base);
 
       return [
         'None',
@@ -71,16 +70,42 @@ export default defineComponent({
       ];
     },
   },
+  created(): void {
+    document.addEventListener('dialog-confirmed', () => {
+      if (this.tweetDataComputed?.media === 'None') {
+        this.tweetDataComputed.media = null;
+      }
+
+      this.tweetData.save();
+    });
+
+    document.addEventListener('dialog-dismissed', () => {
+      this.tweetData.revert();
+    });
+  },
 });
 </script>
 
 <template>
   <v-app>
-    <v-text-field label="Run" readonly :model-value="runTitle"></v-text-field>
-    <v-textarea label="Tweet" v-model="tweetDataComputed.content"/>
+    <v-text-field
+      label="Run"
+      readonly
+      :model-value="runTitle"
+    />
+    <v-textarea
+      v-model="tweetDataComputed.content"
+      label="Post"
+      :counter="maxLength"
+      :counter-value="postedLength"
+      :rules="[lengthRule]"
+      :hint="'Use !lastRunTime to insert the final time of the previous run. '
+        + 'Links are shortened like in the Bluesky app and stay clickable.'"
+      persistent-hint
+    />
     <v-select
-      label="Media"
       v-model="tweetDataComputed.media"
+      label="Media"
       :items="mediaForDropdown"
     />
   </v-app>

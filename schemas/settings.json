@@ -10,6 +10,11 @@
 		"countdown": {
 			"type": "integer",
 			"default": 60
+		},
+		"dryRun": {
+			"type": "boolean",
+			"default": false,
+			"description": "Go through the whole posting flow (login, media upload, mention lookup) without publishing anything."
 		}
 	},
 	"required": [

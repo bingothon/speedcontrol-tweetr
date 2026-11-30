@@ -7,23 +7,18 @@
 			"type": "boolean",
 			"default": false
 		},
-		"cancelTweet": {
-			"type": "boolean",
-			"default": false
-		},
-		"sendTweet": {
-			"type": "boolean",
-			"default": false
-		},
 		"countdown": {
 			"type": "integer",
 			"default": -1
+		},
+		"runId": {
+			"type": ["string", "null"],
+			"default": null
 		}
 	},
 	"required": [
 		"countdownActive",
-		"cancelTweet",
-		"sendTweet",
-		"countdown"
+		"countdown",
+		"runId"
 	]
 }

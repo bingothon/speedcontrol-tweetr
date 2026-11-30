@@ -1,0 +1,32 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema",
+	"type": "object",
+	"additionalProperties": {
+		"type": "object",
+		"additionalProperties": false,
+		"properties": {
+			"state": {
+				"type": "string",
+				"enum": ["sending", "sent", "tested", "failed", "skipped"]
+			},
+			"trigger": {
+				"type": "string",
+				"enum": ["auto", "manual"]
+			},
+			"timestamp": {
+				"type": "string"
+			},
+			"message": {
+				"type": ["string", "null"]
+			},
+			"postUrl": {
+				"type": ["string", "null"]
+			},
+			"dryRun": {
+				"type": "boolean",
+				"description": "True if this status comes from a dry run (nothing was published)."
+			}
+		},
+		"required": ["state", "trigger", "timestamp", "message", "postUrl"]
+	}
+}

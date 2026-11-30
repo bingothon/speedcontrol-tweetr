@@ -1,0 +1,25 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema",
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"state": {
+			"type": "string",
+			"enum": ["connecting", "connected", "error", "dummy"],
+			"default": "connecting"
+		},
+		"handle": {
+			"type": ["string", "null"],
+			"default": null
+		},
+		"message": {
+			"type": ["string", "null"],
+			"default": null
+		},
+		"timestamp": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"required": ["state", "handle", "message", "timestamp"]
+}
