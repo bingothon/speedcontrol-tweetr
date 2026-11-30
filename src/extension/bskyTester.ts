@@ -1,26 +1,20 @@
-/* eslint-disable import/first */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 require('module-alias').addAlias('@tweetr', require('path').join(__dirname, '.'));
 
 import BlueskyApiClient from '@tweetr/bluesky/BlueskyApiClient';
 
 const client = new BlueskyApiClient({
-  accessToken: '',
-  accessTokenSecret: '',
-  apiKey: '',
-  apiSecret: '',
   bluesky: {
     identifier: '',
     password: '',
   },
   obs: { gameLayout: '' },
-  useDummyTwitterClient: false,
   useEsaLayouts: false,
 });
 
 // client.uploadMedia('/home/duncte123/Downloads/riek face.jpg')
-//   .then((imageData) => {
-//     client.tweet('AAAAAAAA', { imageData }).then((data) => console.log(data));
+//   .then((media) => {
+//     client.post('AAAAAAAA', media, { dryRun: true }).then((data) => console.log(data));
 //   });
 
 client.parseFacets(

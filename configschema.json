@@ -1,13 +1,10 @@
 {
-  "$id": "http://example.com/example.json",
   "$schema": "http://json-schema.org/draft-07/schema",
+  "title": "configschema",
+  "type": "object",
   "default": {
-    "apiKey": "",
-    "apiSecret": "",
-    "accessToken": "",
-    "accessTokenSecret": "",
     "useEsaLayouts": true,
-    "useDummyTwitterClient": false,
+    "offlineMode": false,
     "obs": {
       "gameLayout": "Game Layout"
     },
@@ -16,51 +13,37 @@
       "password": ""
     }
   },
-  "description": "The root schema comprises the entire JSON document.",
-  "examples": [
-    {
-      "apiKey": "",
-      "apiSecret": "",
-      "accessToken": "",
-      "accessTokenSecret": ""
-    }
-  ],
   "required": [
-    "apiKey",
-    "apiSecret",
-    "accessToken",
-    "accessTokenSecret",
     "useEsaLayouts",
     "obs",
-    "bluesky",
-    "useDummyTwitterClient"
+    "bluesky"
   ],
-  "title": "configschema",
-  "type": "object",
   "properties": {
     "useEsaLayouts": {
-      "$id": "#/properties/useEsaLayouts",
       "type": "boolean",
-      "title": "Use the esa layouts package for obs events",
-      "description": "Uses the esa-layouts package to listen for a scene change event instead of a run change from speedcontrol",
-      "default": true,
-      "examples": [
-        "true",
-        "false"
-      ]
+      "title": "Use the layouts bundle for OBS events",
+      "description": "Start the auto post countdown when the layouts bundle transitions to the game scene, instead of when the active run changes in speedcontrol.",
+      "default": true
+    },
+    "offlineMode": {
+      "type": "boolean",
+      "description": "Never talk to Bluesky: posts only go through the local checks and are written to the log. No credentials needed.",
+      "default": false
     },
     "useDummyTwitterClient": {
       "type": "boolean",
-      "default": false
+      "description": "Deprecated, old name of offlineMode. Only used if offlineMode is not set."
     },
     "bluesky": {
       "type": "object",
       "properties": {
         "identifier": {
-          "type": "string"
+          "type": "string",
+          "description": "Handle or email of the account to post as."
         },
         "password": {
-          "type": "string"
+          "type": "string",
+          "description": "Preferably an app password (Bluesky settings > Privacy and security > App passwords) instead of the account password."
         }
       },
       "required": [
@@ -73,51 +56,12 @@
       "properties": {
         "gameLayout": {
           "type": "string",
+          "description": "Name of the OBS scene that triggers the auto post countdown (with useEsaLayouts).",
           "default": "Game Layout"
         }
       },
       "required": [
         "gameLayout"
-      ]
-    },
-    "apiKey": {
-      "$id": "#/properties/apiKey",
-      "type": "string",
-      "title": "The apiKey schema",
-      "description": "An explanation about the purpose of this instance.",
-      "default": "",
-      "examples": [
-        ""
-      ]
-    },
-    "apiSecret": {
-      "$id": "#/properties/apiSecret",
-      "type": "string",
-      "title": "The apiSecret schema",
-      "description": "An explanation about the purpose of this instance.",
-      "default": "",
-      "examples": [
-        ""
-      ]
-    },
-    "accessToken": {
-      "$id": "#/properties/accessToken",
-      "type": "string",
-      "title": "The accessToken schema",
-      "description": "An explanation about the purpose of this instance.",
-      "default": "",
-      "examples": [
-        ""
-      ]
-    },
-    "accessTokenSecret": {
-      "$id": "#/properties/accessTokenSecret",
-      "type": "string",
-      "title": "The accessTokenSecret schema",
-      "description": "An explanation about the purpose of this instance.",
-      "default": "",
-      "examples": [
-        ""
       ]
     }
   },
