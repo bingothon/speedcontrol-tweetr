@@ -139,155 +139,158 @@ export default defineComponent({
 
 <template>
   <v-app>
-    <v-chip
-      class="mb-3"
-      size="small"
-      variant="tonal"
-      :color="connection.color"
-      :prepend-icon="connection.icon"
-      :title="blueskyStatus.data?.message || ''"
-    >
-      {{ connection.text }}
-    </v-chip>
-    <v-alert
-      v-if="blueskyStatus.data?.state === 'error'"
-      class="mb-3"
-      type="error"
-      density="compact"
-      variant="tonal"
-      :text="blueskyStatus.data.message || 'Unknown error'"
-    />
+    <!-- v-app is a full height flex column in Vuetify 4, children directly in it get stretched -->
+    <div>
+      <v-chip
+        class="mb-3"
+        size="small"
+        variant="tonal"
+        :color="connection.color"
+        :prepend-icon="connection.icon"
+        :title="blueskyStatus.data?.message || ''"
+      >
+        {{ connection.text }}
+      </v-chip>
+      <v-alert
+        v-if="blueskyStatus.data?.state === 'error'"
+        class="mb-3"
+        type="error"
+        density="compact"
+        variant="tonal"
+        :text="blueskyStatus.data.message || 'Unknown error'"
+      />
 
-    <v-alert
-      v-if="dryRun"
-      class="mb-3"
-      type="warning"
-      density="compact"
-      variant="tonal"
-      icon="mdi-flask-outline"
-      title="Dry run"
-      text="Posts go through every check but nothing is published. Turn this off in Tweetr Settings."
-    />
+      <v-alert
+        v-if="dryRun"
+        class="mb-3"
+        type="warning"
+        density="compact"
+        variant="tonal"
+        icon="mdi-flask-outline"
+        title="Dry run"
+        text="Posts go through every check but nothing is published. Turn this off in Tweetr Settings."
+      />
 
-    <!-- we save the replicant value to make sure that it updates -->
-    <v-select
-      v-model="selectedRunId.data"
-      label="Run"
-      item-value="id"
-      item-title="game"
-      :items="runDataArray.data"
-      @update:model-value="selectedRunId.save"
-    >
-      <template #item="{ props, item }">
-        <v-list-item
-          v-bind="props"
-          title=""
-        >
-          <template
-            v-if="statusIcon(item.id)"
-            #append
+      <!-- we save the replicant value to make sure that it updates -->
+      <v-select
+        v-model="selectedRunId.data"
+        label="Run"
+        item-value="id"
+        item-title="game"
+        :items="runDataArray.data"
+        @update:model-value="selectedRunId.save"
+      >
+        <template #item="{ props, item }">
+          <v-list-item
+            v-bind="props"
+            title=""
           >
-            <v-icon
-              size="small"
-              v-bind="statusIcon(item.id)"
-            />
-          </template>
-          {{ item.game }}, {{ item.category }}
-        </v-list-item>
-      </template>
-      <template #selection="{ item }">
-        <span>{{ item.game }}, {{ item.category }}</span>
-      </template>
-    </v-select>
+            <template
+              v-if="statusIcon(item.id)"
+              #append
+            >
+              <v-icon
+                size="small"
+                v-bind="statusIcon(item.id)"
+              />
+            </template>
+            {{ item.game }}, {{ item.category }}
+          </v-list-item>
+        </template>
+        <template #selection="{ item }">
+          <span>{{ item.game }}, {{ item.category }}</span>
+        </template>
+      </v-select>
 
-    <v-row v-if="countdownTimer.data">
-      <v-col>
-        <TweetButton
-          :countdown-timer="countdownTimer.data"
-          :status="currentStatus"
-          :disabled="!currentData?.content?.trim()"
-          :dry-run="dryRun"
-          @tweet-now="requestPost"
-        />
-      </v-col>
-      <v-col>
-        <CancelEditButton
-          :countdown-timer="countdownTimer.data"
-          @cancel-clicked="cancelTweet"
-          @edit-clicked="openEditDialog"
-        />
-      </v-col>
-    </v-row>
+      <v-row v-if="countdownTimer.data">
+        <v-col>
+          <TweetButton
+            :countdown-timer="countdownTimer.data"
+            :status="currentStatus"
+            :disabled="!currentData?.content?.trim()"
+            :dry-run="dryRun"
+            @tweet-now="requestPost"
+          />
+        </v-col>
+        <v-col>
+          <CancelEditButton
+            :countdown-timer="countdownTimer.data"
+            @cancel-clicked="cancelTweet"
+            @edit-clicked="openEditDialog"
+          />
+        </v-col>
+      </v-row>
 
-    <PostStatusAlert
-      v-if="currentStatus"
-      :status="currentStatus"
-      class="mt-3"
-      @clear="clearStatus"
-    />
+      <PostStatusAlert
+        v-if="currentStatus"
+        :status="currentStatus"
+        class="mt-3"
+        @clear="clearStatus"
+      />
 
-    <v-row>
-      <v-col>
-        <v-textarea
-          label="Post"
-          readonly
-          :model-value="currentData?.content"
-        />
-        <v-text-field
-          label="Media"
-          readonly
-          :model-value="currentData?.media || 'None'"
-        />
-      </v-col>
-    </v-row>
+      <v-row>
+        <v-col>
+          <v-textarea
+            label="Post"
+            readonly
+            :model-value="currentData?.content"
+          />
+          <v-text-field
+            label="Media"
+            readonly
+            :model-value="currentData?.media || 'None'"
+          />
+        </v-col>
+      </v-row>
 
-    <v-dialog
-      v-model="confirmRepost"
-      max-width="320"
-    >
-      <v-card title="Post again?">
-        <v-card-text>This run was already posted. Do you really want to post it again?</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn @click="confirmRepost = false">
-            No
+      <v-dialog
+        v-model="confirmRepost"
+        max-width="320"
+      >
+        <v-card title="Post again?">
+          <v-card-text>This run was already posted. Do you really want to post it again?</v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn @click="confirmRepost = false">
+              No
+            </v-btn>
+            <v-btn
+              color="primary"
+              @click="sendPostNow"
+            >
+              Post again
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <v-snackbar
+        v-model="snackbar"
+        location="top"
+        :color="notification?.level"
+        :timeout="notification?.level === 'error' ? -1 : 6000"
+      >
+        <div class="font-weight-bold">
+          {{ notification?.title }}
+        </div>
+        <div>{{ notification?.message }}</div>
+        <template #actions>
+          <v-btn
+            v-if="notification?.postUrl"
+            variant="text"
+            :href="notification.postUrl"
+            target="_blank"
+          >
+            Open
           </v-btn>
           <v-btn
-            color="primary"
-            @click="sendPostNow"
+            variant="text"
+            @click="snackbar = false"
           >
-            Post again
+            Close
           </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <v-snackbar
-      v-model="snackbar"
-      location="top"
-      :color="notification?.level"
-      :timeout="notification?.level === 'error' ? -1 : 6000"
-    >
-      <div class="font-weight-bold">
-        {{ notification?.title }}
-      </div>
-      <div>{{ notification?.message }}</div>
-      <template #actions>
-        <v-btn
-          v-if="notification?.postUrl"
-          variant="text"
-          :href="notification.postUrl"
-          target="_blank"
-        >
-          Open
-        </v-btn>
-        <v-btn
-          variant="text"
-          @click="snackbar = false"
-        >
-          Close
-        </v-btn>
-      </template>
-    </v-snackbar>
+        </template>
+      </v-snackbar>
+    </div>
   </v-app>
 </template>

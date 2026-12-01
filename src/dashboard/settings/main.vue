@@ -137,161 +137,170 @@ export default defineComponent({
 
 <template>
   <v-app>
-    <v-btn
-      v-if="settings.autoTweet"
-      block
-      color="red-darken-4"
-      @click="setAutotweet(false)"
-    >
-      Disable Auto Post
-    </v-btn>
-    <v-btn
-      v-else
-      block
-      @click="setAutotweet(true)"
-    >
-      Enable Auto Post
-    </v-btn>
+    <!-- v-app is a full height flex column in Vuetify 4, block buttons directly in it stretch to fill it -->
+    <div>
+      <v-btn
+        v-if="settings.autoTweet"
+        block
+        color="red-darken-4"
+        @click="setAutotweet(false)"
+      >
+        Disable Auto Post
+      </v-btn>
+      <v-btn
+        v-else
+        block
+        @click="setAutotweet(true)"
+      >
+        Enable Auto Post
+      </v-btn>
 
-    <v-text-field
-      v-model="countdownTime"
-      type="number"
-      min="0"
-      label="Countdown Time (seconds)"
-    />
+      <v-text-field
+        v-model="countdownTime"
+        type="number"
+        min="0"
+        label="Countdown Time (seconds)"
+      />
 
-    <v-switch
-      color="warning"
-      density="compact"
-      label="Dry run (don't publish anything)"
-      hint="Logs in, uploads media and resolves mentions like a real post, but never creates the post."
-      persistent-hint
-      class="mb-4"
-      :model-value="!!settings.dryRun"
-      @update:model-value="setDryRun"
-    />
+      <v-switch
+        color="warning"
+        density="compact"
+        label="Dry run (don't publish anything)"
+        hint="Logs in, uploads media and resolves mentions like a real post, but never creates the post."
+        persistent-hint
+        class="mb-4"
+        :model-value="!!settings.dryRun"
+        @update:model-value="setDryRun"
+      />
 
-    <v-btn
-      block
-      :loading="checkLoading"
-      @click="checkAllPosts"
-    >
-      Check all posts
-    </v-btn>
-    <v-alert
-      v-if="checkError"
-      type="error"
-      density="compact"
-      variant="tonal"
-      closable
-      class="mb-3"
-      :text="checkError"
-      @click:close="checkError = null"
-    />
-    <v-alert
-      v-if="checkResult"
-      :type="checkResult.issues.some((i) => i.level === 'error') ? 'error'
-        : checkResult.issues.length ? 'warning' : 'success'"
-      density="compact"
-      variant="tonal"
-      closable
-      class="mb-3"
-      @click:close="checkResult = null"
-    >
-      <div class="font-weight-bold">
-        Checked {{ checkResult.checked }} run(s):
-        {{ checkResult.issues.filter((i) => i.level === 'error').length }} error(s),
-        {{ checkResult.issues.filter((i) => i.level === 'warning').length }} warning(s)
+      <v-btn
+        block
+        :loading="checkLoading"
+        @click="checkAllPosts"
+      >
+        Check all posts
+      </v-btn>
+      <v-alert
+        v-if="checkError"
+        type="error"
+        density="compact"
+        variant="tonal"
+        closable
+        class="mb-3"
+        :text="checkError"
+        @click:close="checkError = null"
+      />
+      <v-alert
+        v-if="checkResult"
+        :type="checkResult.issues.some((i) => i.level === 'error') ? 'error'
+          : checkResult.issues.length ? 'warning' : 'success'"
+        density="compact"
+        variant="tonal"
+        closable
+        class="mb-3"
+        @click:close="checkResult = null"
+      >
+        <div class="font-weight-bold">
+          Checked {{ checkResult.checked }} run(s):
+          {{ checkResult.issues.filter((i) => i.level === 'error').length }} error(s),
+          {{ checkResult.issues.filter((i) => i.level === 'warning').length }} warning(s)
+        </div>
+        <ul class="text-body-2 ml-4">
+          <li
+            v-for="(issue, i) in checkResult.issues"
+            :key="i"
+          >
+            <v-icon
+              size="x-small"
+              :icon="issue.level === 'error' ? 'mdi-alert-circle' : 'mdi-alert'"
+              :color="issue.level === 'error' ? 'error' : 'warning'"
+            />
+            <b>{{ issue.run }}</b>: {{ issue.message }}
+          </li>
+        </ul>
+      </v-alert>
+
+      <v-btn
+        block
+        :loading="importLoading"
+        @click="startImportCSV"
+      >
+        Import CSV
+      </v-btn>
+      <v-btn
+        block
+        :loading="exportLoading"
+        @click="exportCSV"
+      >
+        Export CSV
+      </v-btn>
+
+      <v-alert
+        v-if="importError"
+        type="error"
+        density="compact"
+        variant="tonal"
+        closable
+        class="mb-3"
+        :text="importError"
+        @click:close="importError = null"
+      />
+      <v-alert
+        v-if="importResult"
+        :type="importResult.skipped.length || importResult.warnings.length ? 'warning' : 'success'"
+        density="compact"
+        variant="tonal"
+        closable
+        class="mb-3"
+        @click:close="importResult = null"
+      >
+        <div class="font-weight-bold">
+          Imported {{ importResult.imported }} post(s)<span v-if="importResult.skipped.length">,
+            skipped {{ importResult.skipped.length }}</span>
+        </div>
+        <div
+          v-if="importResult.ignored"
+          class="text-body-2"
+        >
+          Ignored {{ importResult.ignored }} line(s) without a post (day headers, notes).
+        </div>
+        <ul class="text-body-2 ml-4">
+          <li
+            v-for="s in importResult.skipped"
+            :key="`s${s.line}`"
+          >
+            Line {{ s.line }} ({{ s.run }}): {{ s.reason }}
+          </li>
+          <li
+            v-for="(w, i) in importResult.warnings"
+            :key="`w${i}`"
+          >
+            {{ w }}
+          </li>
+        </ul>
+      </v-alert>
+
+      <v-btn
+        v-if="notificationPermission === 'default'"
+        block
+        @click="enableDesktopNotifications"
+      >
+        Enable desktop alerts for failed posts
+      </v-btn>
+      <div
+        v-else-if="notificationPermission === 'denied'"
+        class="text-caption"
+      >
+        Desktop alerts are blocked by the browser for this site.
       </div>
-      <ul class="text-body-2 ml-4">
-        <li
-          v-for="(issue, i) in checkResult.issues"
-          :key="i"
-        >
-          <v-icon
-            size="x-small"
-            :icon="issue.level === 'error' ? 'mdi-alert-circle' : 'mdi-alert'"
-            :color="issue.level === 'error' ? 'error' : 'warning'"
-          />
-          <b>{{ issue.run }}</b>: {{ issue.message }}
-        </li>
-      </ul>
-    </v-alert>
 
-    <v-btn
-      block
-      :loading="importLoading"
-      @click="startImportCSV"
-    >
-      Import CSV
-    </v-btn>
-    <v-btn
-      block
-      :loading="exportLoading"
-      @click="exportCSV"
-    >
-      Export CSV
-    </v-btn>
-
-    <v-alert
-      v-if="importError"
-      type="error"
-      density="compact"
-      variant="tonal"
-      closable
-      class="mb-3"
-      :text="importError"
-      @click:close="importError = null"
-    />
-    <v-alert
-      v-if="importResult"
-      :type="importResult.skipped.length || importResult.warnings.length ? 'warning' : 'success'"
-      density="compact"
-      variant="tonal"
-      closable
-      class="mb-3"
-      @click:close="importResult = null"
-    >
-      <div class="font-weight-bold">
-        Imported {{ importResult.imported }} post(s)<span v-if="importResult.skipped.length">,
-          skipped {{ importResult.skipped.length }}</span>
-      </div>
-      <ul class="text-body-2 ml-4">
-        <li
-          v-for="s in importResult.skipped"
-          :key="`s${s.line}`"
-        >
-          Line {{ s.line }} ({{ s.run }}): {{ s.reason }}
-        </li>
-        <li
-          v-for="(w, i) in importResult.warnings"
-          :key="`w${i}`"
-        >
-          {{ w }}
-        </li>
-      </ul>
-    </v-alert>
-
-    <v-btn
-      v-if="notificationPermission === 'default'"
-      block
-      @click="enableDesktopNotifications"
-    >
-      Enable desktop alerts for failed posts
-    </v-btn>
-    <div
-      v-else-if="notificationPermission === 'denied'"
-      class="text-caption"
-    >
-      Desktop alerts are blocked by the browser for this site.
+      <input
+        ref="importInput"
+        type="file"
+        accept=".csv"
+        @change="importCSV"
+      >
     </div>
-
-    <input
-      ref="importInput"
-      type="file"
-      accept=".csv"
-      @change="importCSV"
-    >
   </v-app>
 </template>
 

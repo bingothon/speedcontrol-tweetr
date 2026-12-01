@@ -10,6 +10,8 @@ export interface TweetrNotification {
 /** Result returned to the dashboard after an `importCSV` message. */
 export interface ImportCsvResult {
   imported: number;
+  /** Rows without a post that didn't match a run (day headers, notes), left out on purpose. */
+  ignored: number;
   skipped: { line: number; run: string; reason: string; }[];
   warnings: string[];
 }

@@ -381,8 +381,88 @@ const REQUIRED_CSV_HEADERS = ['Run', 'Category', 'Post'];
 
 const mediaAssets = nodecg().Replicant<{ base: string; }[]>('assets:media');
 
-function normalise(value: string | undefined): string {
-  return (value ?? '').trim().toLowerCase();
+/**
+ * Only used to find matching runs, so it is lossy on purpose:
+ * lowercase, accents/umlauts dropped to their base letter, punctuation and extra spaces removed.
+ *   "Fred Hutch Segment #2" -> "fred hutch segment 2", "Pokémon Kröte" -> "pokemon krote"
+ */
+function normalise(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** Number of single character edits (insert, delete, replace) to turn a into b. */
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+
+  return prev[b.length];
+}
+
+/** How many typos are tolerated: none for very short names, so "Celeste" doesn't match "Celest" by accident. */
+function allowedTypos(name: string): number {
+  if (name.length < 6) {
+    return 0;
+  }
+  if (name.length < 12) {
+    return 1;
+  }
+  return name.length < 24 ? 2 : 3;
+}
+
+/**
+ * The run whose game name is only a typo or two away ("banaza" vs. "bananza").
+ * Only returns a run if the closest match is unambiguous.
+ */
+function closeMatch(candidates: RunData[], row: Record<string, string>): RunData | undefined {
+  const game = normalise(row.Run);
+  if (!game) {
+    return undefined;
+  }
+
+  const scored = candidates
+    .map((r) => ({ run: r, distance: editDistance(normalise(r.game), game) }))
+    .filter((c) => c.distance <= allowedTypos(game));
+
+  if (!scored.length) {
+    return undefined;
+  }
+
+  const best = Math.min(...scored.map((c) => c.distance));
+  let closest = scored.filter((c) => c.distance === best).map((c) => c.run);
+
+  const sameCategory = closest.filter((r) => normalise(r.category) === normalise(row.Category));
+  if (sameCategory.length) {
+    closest = sameCategory;
+  }
+
+  // Several different games equally close: don't guess
+  return new Set(closest.map((r) => normalise(r.game))).size === 1 ? closest[0] : undefined;
+}
+
+/** A run whose game name is fully contained in the CSV row, as a hint for rows that didn't match. */
+function suggestRun(runs: RunData[], row: Record<string, string>): RunData | undefined {
+  const words = new Set(normalise(`${row.Run ?? ''} ${row.Category ?? ''}`).split(' '));
+  return runs.find((r) => {
+    const game = normalise(r.game).split(' ').filter(Boolean);
+    return game.length > 0 && game.every((w) => words.has(w));
+  });
+}
+
+function runName(run: RunData): string {
+  return [run.game, run.category].filter(Boolean).join(' - ');
 }
 
 function importCSV(csv: string): ImportCsvResult {
@@ -402,6 +482,7 @@ function importCSV(csv: string): ImportCsvResult {
 
   const result: ImportCsvResult = {
     imported: 0,
+    ignored: 0,
     skipped: [],
     warnings: parsed.errors.map((err) => `Line ${(err.row ?? 0) + 2}: ${err.message}`),
   };
@@ -410,19 +491,53 @@ function importCSV(csv: string): ImportCsvResult {
   const knownMedia = new Set((mediaAssets.value ?? []).map((a) => a.base));
   const updated: TweetData = { ...tweetData.value };
 
+  // Runs can share a name (e.g. several "Setup Block"s), so each run is only matched once
+  // and rows are matched in order: the 2nd "Setup Block" row goes to the 2nd "Setup Block" run.
+  const used = new Set<string>();
+  const unused = (r: RunData): boolean => !used.has(r.id);
+
   parsed.data.forEach((row, i) => {
     const line = i + 2; // header is line 1
-    const name = `${row.Run ?? ''} - ${row.Category ?? ''}`;
+    const name = [row.Run, row.Category].filter(Boolean).join(' - ') || '(empty)';
+    const content = row.Post ?? '';
 
-    // Prefer the ID column (stable across renames), fall back to matching on game + category
-    const run = runs.find((r) => row.ID && r.id === row.ID)
-      || runs.find((r) => normalise(r.game) === normalise(row.Run)
-        && normalise(r.category) === normalise(row.Category));
+    // Prefer the ID column (stable across renames), then game + category, then the game alone if it's unique
+    const game = normalise(row.Run);
+    const sameGame = runs.filter((r) => normalise(r.game) === game);
+    let run = runs.find((r) => row.ID && r.id === row.ID)
+      || sameGame.filter(unused).find((r) => normalise(r.category) === normalise(row.Category))
+      || (sameGame.length === 1 && unused(sameGame[0]) ? sameGame[0] : undefined);
+
+    // Last resort: a typo in the sheet or in speedcontrol. Imported, but flagged so it can be double checked.
+    if (!run && content) {
+      run = closeMatch(runs.filter(unused), row);
+      if (run) {
+        result.warnings.push(`Line ${line} (${name}): no exact match, imported to "${runName(run)}" (close spelling).`);
+      }
+    }
 
     if (!run) {
-      result.skipped.push({ line, run: name, reason: 'No run with this name and category found in speedcontrol' });
+      // Rows without a post are usually day headers or notes in a schedule sheet, not runs
+      if (!content) {
+        result.ignored += 1;
+        return;
+      }
+
+      const suggestion = suggestRun(runs, row);
+      result.skipped.push({
+        line,
+        run: name,
+        reason: suggestion
+          ? `No exact match in speedcontrol. Did you mean "${runName(suggestion)}"?`
+          : 'No run with this name found in speedcontrol',
+      });
       return;
     }
+
+    if (used.has(run.id)) {
+      result.warnings.push(`Line ${line} (${name}): this run was already set by an earlier line, the later one wins.`);
+    }
+    used.add(run.id);
 
     const media = row.MediaFilename && row.MediaFilename !== 'None' ? row.MediaFilename : null;
 
@@ -433,7 +548,7 @@ function importCSV(csv: string): ImportCsvResult {
     updated[run.id] = {
       game: run.game || row.Run,
       category: run.category || row.Category,
-      content: row.Post ?? '',
+      content,
       media,
     };
     result.imported += 1;
@@ -442,7 +557,8 @@ function importCSV(csv: string): ImportCsvResult {
   tweetData.value = updated;
 
   log.info(
-    `CSV import: ${result.imported} imported, ${result.skipped.length} skipped, ${result.warnings.length} warnings`,
+    `CSV import: ${result.imported} imported, ${result.ignored} ignored, `
+    + `${result.skipped.length} skipped, ${result.warnings.length} warnings`,
   );
   result.skipped.forEach((s) => log.warn(`CSV import skipped line ${s.line} (${s.run}): ${s.reason}`));
   result.warnings.forEach((w) => log.warn(`CSV import: ${w}`));
@@ -519,19 +635,18 @@ function reply(ack: NodeCGTypes.Acknowledgement | undefined, fn: () => unknown):
   }
 }
 
-function replyAsync(ack: NodeCGTypes.Acknowledgement | undefined, fn: () => Promise<unknown>): void {
-  fn()
-    .then((value) => {
-      if (ack && !ack.handled) {
-        ack(null, value);
-      }
-    })
-    .catch((e: unknown) => {
-      log.error(describeError(e));
-      if (ack && !ack.handled) {
-        ack(new Error(describeError(e)));
-      }
-    });
+async function replyAsync(ack: NodeCGTypes.Acknowledgement | undefined, fn: () => Promise<unknown>): Promise<void> {
+  try {
+    const value = await fn();
+    if (ack && !ack.handled) {
+      ack(null, value);
+    }
+  } catch (e: unknown) {
+    log.error(describeError(e));
+    if (ack && !ack.handled) {
+      ack(new Error(describeError(e)));
+    }
+  }
 }
 
 // A post that was "sending" when NodeCG stopped may or may not have gone out.
